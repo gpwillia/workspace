@@ -1,0 +1,45 @@
+# Sample Terraform Variables
+# Copy this file to terraform.tfvars and customize for your environment
+
+# Project Configuration
+project_name = "az-food-trailer"
+environment  = "prod"
+aws_region   = "us-west-2"
+
+# Domain Configuration
+domain_name = "foodtrailer.aws.com"
+
+# Database Configuration
+db_instance_class     = "db.t3.micro"
+db_allocated_storage = 20
+db_name             = "food_trailer_db"
+db_username         = "postgres"
+# db_password will be auto-generated if not specified
+# db_password         = "your-secure-password"
+
+# Redis Configuration
+redis_node_type        = "cache.t3.micro"
+redis_num_cache_nodes = 1
+
+# ECS Configuration
+ecs_cpu           = 512
+ecs_memory        = 1024
+ecs_desired_count = 2
+
+# Application Configuration
+app_port = 8080
+
+# VPC Configuration
+vpc_cidr = "10.0.0.0/16"
+availability_zones = [
+  "us-west-2a",
+  "us-west-2b", 
+  "us-west-2c"
+]
+
+# Additional Tags
+additional_tags = {
+  Owner       = "DevOps Team"
+  CostCenter  = "Engineering"
+  Contact     = "devops@company.com"
+}
