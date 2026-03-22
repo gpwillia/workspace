@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 
@@ -40,7 +41,8 @@ func ConnectRedis(redisURL string) (*redis.Client, error) {
 	client := redis.NewClient(opt)
 
 	// Test the connection
-	_, err = client.Ping(client.Context()).Result()
+	ctx := context.Background()
+	_, err = client.Ping(ctx).Result()
 	if err != nil {
 		return nil, fmt.Errorf("failed to ping Redis: %w", err)
 	}

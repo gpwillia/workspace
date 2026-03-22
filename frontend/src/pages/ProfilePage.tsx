@@ -27,6 +27,9 @@ export function ProfilePage() {
                 <div>
                   <label className="block text-sm font-medium mb-1">Phone</label>
                   <input type="tel" className="input" placeholder="(555) 123-4567" />
+                  <p className="text-sm text-gray-600 mt-1">
+                    Adding your phone number will enable SMS notifications if any of your inspection trailers have issues.
+                  </p>
                 </div>
                 <button type="submit" className="btn-primary">
                   Save Changes
@@ -42,9 +45,8 @@ export function ProfilePage() {
               <h3 className="card-title">Account Actions</h3>
             </div>
             <div className="card-content space-y-3">
-              <button className="btn-secondary w-full">Order History</button>
-              <button className="btn-secondary w-full">Payment Methods</button>
               <button className="btn-secondary w-full">Notification Settings</button>
+              <button className="btn-secondary w-full">Order History</button>
               <button className="btn bg-red-600 text-white hover:bg-red-700 w-full">
                 Sign Out
               </button>

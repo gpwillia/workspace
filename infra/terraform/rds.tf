@@ -66,7 +66,7 @@ resource "aws_db_instance" "main" {
 
   # Database configuration
   engine         = "postgres"
-  engine_version = "15.4"
+  engine_version = "15.17"
   instance_class = var.db_instance_class
 
   # Storage configuration
@@ -85,19 +85,19 @@ resource "aws_db_instance" "main" {
   vpc_security_group_ids = [aws_security_group.rds.id]
   parameter_group_name   = aws_db_parameter_group.main.name
 
-  # Backup configuration
-  backup_retention_period = 7
-  backup_window          = "03:00-04:00"
+  # Backup configuration (Free tier compatible)
+  backup_retention_period = 0
+  backup_window          = "03:00-04:00"  
   maintenance_window     = "sun:04:00-sun:05:00"
 
-  # Monitoring and logging
-  monitoring_interval    = 60
-  monitoring_role_arn   = aws_iam_role.rds_enhanced_monitoring.arn
-  enabled_cloudwatch_logs_exports = ["postgresql", "upgrade"]
+  # Monitoring and logging (Free tier compatible)
+  monitoring_interval    = 0
+  # monitoring_role_arn   = aws_iam_role.rds_enhanced_monitoring.arn
+  # enabled_cloudwatch_logs_exports = ["postgresql", "upgrade"]
 
-  # Performance Insights
-  performance_insights_enabled = true
-  performance_insights_retention_period = 7
+  # Performance Insights (Free tier compatible)
+  performance_insights_enabled = false
+  # performance_insights_retention_period = 7
 
   # Security
   deletion_protection = var.environment == "prod" ? true : false
@@ -119,7 +119,8 @@ resource "aws_db_instance" "main" {
   }
 }
 
-# IAM Role for RDS Enhanced Monitoring
+# IAM Role for RDS Enhanced Monitoring (Disabled for free tier)
+/*
 resource "aws_iam_role" "rds_enhanced_monitoring" {
   name_prefix = "${local.name_prefix}-rds-monitoring-"
 
@@ -146,6 +147,7 @@ resource "aws_iam_role_policy_attachment" "rds_enhanced_monitoring" {
   role       = aws_iam_role.rds_enhanced_monitoring.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonRDSEnhancedMonitoringRole"
 }
+*/
 
 # Random password for database (if not provided)
 resource "random_password" "db_password" {

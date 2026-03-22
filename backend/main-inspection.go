@@ -154,7 +154,7 @@ func main() {
 
 	// TODO: Protected routes (will be added when database connection is implemented)
 	// protected := api.Use(middleware.AuthMiddleware(jwtSecret))
-	
+
 	// Inspection routes - placeholders for now
 	inspections := api.Group("/inspections")
 	inspections.Get("/", func(c *fiber.Ctx) error {
@@ -182,7 +182,7 @@ func main() {
 		})
 	})
 
-	// Alerts routes - placeholders  
+	// Alerts routes - placeholders
 	alerts := api.Group("/alerts")
 	alerts.Get("/", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
@@ -207,7 +207,7 @@ func main() {
 	log.Printf("📋 API docs at: http://localhost:%s/api/v1", port)
 	log.Printf("❤️  Health check at: http://localhost:%s/health", port)
 	log.Printf("🛠️  Database URL: %s", databaseURL)
-	
+
 	// Graceful shutdown
 	go func() {
 		if err := app.Listen(":" + port); err != nil {

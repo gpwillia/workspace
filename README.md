@@ -73,8 +73,13 @@ A comprehensive food trailer management platform built with a modern tech stack.
 ### Test Credentials
 
 For initial testing and development, you can use these credentials:
-- **Username**: `test`
+- **Username**: `test` (use username, not email for login)
 - **Password**: `ShamrocK!`
+
+**Login Instructions**: 
+- Enter **username**: `test` 
+- Enter **password**: `ShamrocK!`
+- The system uses username-based authentication, not email-based
 
 These test credentials are configured in the backend for development/testing purposes and can be used to validate authentication flows during development.
 

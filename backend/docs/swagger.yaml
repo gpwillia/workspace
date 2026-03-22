@@ -1,0 +1,1506 @@
+basePath: /api/v1
+definitions:
+  handlers.AlertsResponse:
+    properties:
+      count:
+        type: integer
+      data: {}
+      limit:
+        type: integer
+      offset:
+        type: integer
+    type: object
+  handlers.ErrorResponse:
+    properties:
+      error:
+        type: string
+      message:
+        type: string
+    type: object
+  handlers.SuccessResponse:
+    properties:
+      message:
+        type: string
+    type: object
+  handlers.UpdateProfileRequest:
+    properties:
+      email:
+        type: string
+      firstName:
+        type: string
+      lastName:
+        type: string
+      phone:
+        type: string
+    type: object
+  handlers.UsersResponse:
+    properties:
+      count:
+        type: integer
+      data: {}
+      limit:
+        type: integer
+      offset:
+        type: integer
+    type: object
+  models.Alert:
+    properties:
+      acknowledgedAt:
+        type: string
+      alertType:
+        type: string
+      compartmentNumber:
+        type: integer
+      createdAt:
+        type: string
+      id:
+        type: integer
+      inspection:
+        $ref: '#/definitions/models.Inspection'
+      inspectionId:
+        type: integer
+      isAcknowledged:
+        type: boolean
+      isResolved:
+        type: boolean
+      message:
+        type: string
+      resolvedAt:
+        type: string
+      severity:
+        type: string
+      smsSent:
+        type: boolean
+      smsSentAt:
+        type: string
+      thresholdValue:
+        type: number
+      title:
+        type: string
+      trailer:
+        allOf:
+        - $ref: '#/definitions/models.Trailer'
+        description: Related data
+      trailerId:
+        type: integer
+      triggerValue:
+        type: number
+    type: object
+  models.Inspection:
+    properties:
+      alertCount:
+        type: integer
+      alerts:
+        items:
+          $ref: '#/definitions/models.Alert'
+        type: array
+      createdAt:
+        type: string
+      id:
+        type: integer
+      inspector:
+        allOf:
+        - $ref: '#/definitions/models.User'
+        description: Related data - loaded separately if needed
+      inspectorId:
+        type: integer
+      notes:
+        type: string
+      reviewedAt:
+        type: string
+      routeType:
+        type: string
+      status:
+        type: string
+      submittedAt:
+        type: string
+      title:
+        type: string
+      totalTrailers:
+        type: integer
+      trailers:
+        items:
+          $ref: '#/definitions/models.Trailer'
+        type: array
+      updatedAt:
+        type: string
+    type: object
+  models.TemperatureReading:
+    properties:
+      actualTemp:
+        type: number
+      compartmentNumber:
+        type: integer
+      createdAt:
+        type: string
+      id:
+        type: integer
+      isWithinRange:
+        type: boolean
+      setpointTemp:
+        type: number
+      tempVariance:
+        type: number
+      trailerId:
+        type: integer
+    type: object
+  models.Trailer:
+    properties:
+      alerts:
+        items:
+          $ref: '#/definitions/models.Alert'
+        type: array
+      area:
+        type: string
+      captureMethod:
+        type: string
+      createdAt:
+        type: string
+      gasLevel:
+        description: '"Full", "3/4", "1/2", "1/4", "Empty"'
+        type: string
+      gasLevelNumeric:
+        description: 1.00, 0.75, 0.50, 0.25, 0.00
+        type: number
+      gpsAccuracy:
+        type: number
+      gpsLatitude:
+        type: number
+      gpsLongitude:
+        type: number
+      hasAlerts:
+        type: boolean
+      id:
+        type: integer
+      inspectionId:
+        type: integer
+      mapsLink:
+        type: string
+      notes:
+        type: string
+      photoFilename:
+        type: string
+      photoUrl:
+        type: string
+      slotNumber:
+        type: integer
+      temperatureReadings:
+        description: Related data
+        items:
+          $ref: '#/definitions/models.TemperatureReading'
+        type: array
+      trailerNumber:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  models.User:
+    properties:
+      createdAt:
+        type: string
+      email:
+        type: string
+      firstName:
+        type: string
+      id:
+        type: integer
+      isActive:
+        type: boolean
+      lastName:
+        type: string
+      phone:
+        type: string
+      role:
+        type: string
+      updatedAt:
+        type: string
+      username:
+        type: string
+    type: object
+  services.AlertSummary:
+    properties:
+      alertsBySeverity:
+        additionalProperties:
+          type: integer
+        type: object
+      alertsByType:
+        additionalProperties:
+          type: integer
+        type: object
+      totalAlerts:
+        type: integer
+      unresolvedAlerts:
+        type: integer
+    type: object
+  services.CreateInspectionRequest:
+    properties:
+      notes:
+        type: string
+      routeType:
+        type: string
+      title:
+        type: string
+    required:
+    - title
+    type: object
+  services.CreateTrailerRequest:
+    properties:
+      area:
+        type: string
+      captureMethod:
+        type: string
+      gasLevel:
+        type: string
+      gpsAccuracy:
+        type: number
+      gpsLatitude:
+        type: number
+      gpsLongitude:
+        type: number
+      notes:
+        type: string
+      photoFilename:
+        type: string
+      photoUrl:
+        type: string
+      slotNumber:
+        type: integer
+      temperatureReadings:
+        items:
+          $ref: '#/definitions/services.TemperatureReadingRequest'
+        type: array
+      trailerNumber:
+        type: string
+    required:
+    - area
+    - gasLevel
+    - trailerNumber
+    type: object
+  services.InspectionSummary:
+    properties:
+      alertCounts:
+        additionalProperties:
+          type: integer
+        type: object
+      inspection:
+        $ref: '#/definitions/models.Inspection'
+      totalTemperatureReadings:
+        type: integer
+      totalTrailers:
+        type: integer
+      trailersWithAlerts:
+        type: integer
+    type: object
+  services.LoginRequest:
+    properties:
+      password:
+        type: string
+      username:
+        type: string
+    required:
+    - password
+    - username
+    type: object
+  services.LoginResponse:
+    properties:
+      token:
+        type: string
+      user:
+        $ref: '#/definitions/models.User'
+    type: object
+  services.RegisterRequest:
+    properties:
+      email:
+        type: string
+      firstName:
+        type: string
+      lastName:
+        type: string
+      password:
+        minLength: 6
+        type: string
+      phone:
+        type: string
+      role:
+        type: string
+      username:
+        maxLength: 50
+        minLength: 3
+        type: string
+    required:
+    - email
+    - firstName
+    - lastName
+    - password
+    - username
+    type: object
+  services.TemperatureReadingRequest:
+    properties:
+      actualTemp:
+        type: number
+      compartmentNumber:
+        minimum: 1
+        type: integer
+      setpointTemp:
+        type: number
+    required:
+    - compartmentNumber
+    type: object
+  services.TrailerStats:
+    properties:
+      area:
+        type: string
+      compartmentsOutOfRange:
+        type: integer
+      compartmentsWithData:
+        type: integer
+      gasLevel:
+        type: string
+      hasGps:
+        type: boolean
+      hasNotes:
+        type: boolean
+      hasPhoto:
+        type: boolean
+      slotNumber:
+        type: integer
+      totalCompartments:
+        type: integer
+      trailerId:
+        type: integer
+      trailerNumber:
+        type: string
+    type: object
+  services.UserStats:
+    properties:
+      totalUsers:
+        type: integer
+    type: object
+host: localhost:8080
+info:
+  contact:
+    email: support@swagger.io
+    name: API Support
+    url: http://www.swagger.io/support
+  description: API for AZ Food Trailer Temp platform
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  termsOfService: http://swagger.io/terms/
+  title: AZ Food Trailer API
+  version: "1.0"
+paths:
+  /alerts:
+    get:
+      description: Get all unresolved alerts across all inspections for the logged-in
+        inspector
+      parameters:
+      - default: 20
+        description: Limit number of results
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Offset for pagination
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.AlertsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get active alerts
+      tags:
+      - alerts
+  /alerts/{id}:
+    get:
+      description: Get alert details by ID
+      parameters:
+      - description: Alert ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Alert'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get an alert
+      tags:
+      - alerts
+  /alerts/{id}/acknowledge:
+    put:
+      description: Mark an alert as acknowledged by the inspector
+      parameters:
+      - description: Alert ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Acknowledge an alert
+      tags:
+      - alerts
+  /alerts/{id}/resolve:
+    put:
+      description: Mark an alert as resolved
+      parameters:
+      - description: Alert ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Resolve an alert
+      tags:
+      - alerts
+  /alerts/summary:
+    get:
+      description: Get summary statistics for alerts in a specific inspection
+      parameters:
+      - description: Inspection ID
+        in: query
+        name: inspection_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/services.AlertSummary'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get alert summary
+      tags:
+      - alerts
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Authenticate user and return JWT token
+      parameters:
+      - description: Login credentials
+        in: body
+        name: login
+        required: true
+        schema:
+          $ref: '#/definitions/services.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/services.LoginResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      summary: User login
+      tags:
+      - auth
+  /auth/logout:
+    post:
+      description: Logout user (client should discard token)
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.SuccessResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: User logout
+      tags:
+      - auth
+  /auth/register:
+    post:
+      consumes:
+      - application/json
+      description: Register a new user account
+      parameters:
+      - description: Registration data
+        in: body
+        name: register
+        required: true
+        schema:
+          $ref: '#/definitions/services.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.User'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      summary: User registration
+      tags:
+      - auth
+  /inspections:
+    get:
+      description: Get list of inspections for the logged-in inspector
+      parameters:
+      - default: 20
+        description: Limit number of results
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Offset for pagination
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Inspection'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get inspections
+      tags:
+      - inspections
+    post:
+      consumes:
+      - application/json
+      description: Create a new inspection session for a logged-in inspector
+      parameters:
+      - description: Inspection data
+        in: body
+        name: inspection
+        required: true
+        schema:
+          $ref: '#/definitions/services.CreateInspectionRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Inspection'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a new inspection
+      tags:
+      - inspections
+  /inspections/{id}:
+    delete:
+      description: Delete a draft inspection (only works for draft inspections)
+      parameters:
+      - description: Inspection ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete an inspection
+      tags:
+      - inspections
+    get:
+      description: Get inspection details with optional trailer and alert data
+      parameters:
+      - description: Inspection ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Include trailer data
+        in: query
+        name: include_trailers
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Inspection'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get an inspection
+      tags:
+      - inspections
+    put:
+      consumes:
+      - application/json
+      description: Update inspection details (only works for draft inspections)
+      parameters:
+      - description: Inspection ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Updated inspection data
+        in: body
+        name: inspection
+        required: true
+        schema:
+          $ref: '#/definitions/services.CreateInspectionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Inspection'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update an inspection
+      tags:
+      - inspections
+  /inspections/{id}/alerts:
+    get:
+      description: Get all alerts for a specific inspection
+      parameters:
+      - description: Inspection ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Only show unresolved alerts
+        in: query
+        name: unresolved_only
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Alert'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get inspection alerts
+      tags:
+      - inspections
+  /inspections/{id}/submit:
+    put:
+      description: Submit a draft inspection for review
+      parameters:
+      - description: Inspection ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Submit an inspection
+      tags:
+      - inspections
+  /inspections/{id}/summary:
+    get:
+      description: Get inspection summary with trailer and alert statistics
+      parameters:
+      - description: Inspection ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/services.InspectionSummary'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get inspection summary
+      tags:
+      - inspections
+  /inspections/{id}/trailers:
+    get:
+      description: Get all trailers for a specific inspection
+      parameters:
+      - description: Inspection ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Trailer'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get inspection trailers
+      tags:
+      - inspections
+  /inspections/{inspection_id}/trailers:
+    post:
+      consumes:
+      - application/json
+      description: Create a new trailer record in an inspection with temperature readings
+      parameters:
+      - description: Inspection ID
+        in: path
+        name: inspection_id
+        required: true
+        type: integer
+      - description: Trailer data
+        in: body
+        name: trailer
+        required: true
+        schema:
+          $ref: '#/definitions/services.CreateTrailerRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Trailer'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a new trailer
+      tags:
+      - trailers
+  /trailers/{id}:
+    delete:
+      description: Delete a trailer and all its related data (temperature readings,
+        alerts)
+      parameters:
+      - description: Trailer ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete a trailer
+      tags:
+      - trailers
+    get:
+      description: Get trailer details with optional temperature readings
+      parameters:
+      - description: Trailer ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Include temperature readings
+        in: query
+        name: include_temperatures
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Trailer'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get a trailer
+      tags:
+      - trailers
+    put:
+      consumes:
+      - application/json
+      description: Update trailer details and temperature readings
+      parameters:
+      - description: Trailer ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Updated trailer data
+        in: body
+        name: trailer
+        required: true
+        schema:
+          $ref: '#/definitions/services.CreateTrailerRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Trailer'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update a trailer
+      tags:
+      - trailers
+  /trailers/{id}/alerts:
+    get:
+      description: Get all alerts generated for a specific trailer
+      parameters:
+      - description: Trailer ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Alert'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get trailer alerts
+      tags:
+      - trailers
+  /trailers/{id}/stats:
+    get:
+      description: Get statistics and summary information for a trailer
+      parameters:
+      - description: Trailer ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/services.TrailerStats'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get trailer statistics
+      tags:
+      - trailers
+  /users:
+    get:
+      description: Get list of all users (admin access only)
+      parameters:
+      - default: 20
+        description: Limit number of results
+        in: query
+        name: limit
+        type: integer
+      - default: 0
+        description: Offset for pagination
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.UsersResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List users
+      tags:
+      - users
+  /users/{id}:
+    get:
+      description: Get user information by ID (admin access only)
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.User'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get user by ID
+      tags:
+      - users
+  /users/profile:
+    get:
+      description: Get the profile information for the currently logged-in user
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.User'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get user profile
+      tags:
+      - users
+    put:
+      consumes:
+      - application/json
+      description: Update the profile information for the currently logged-in user
+      parameters:
+      - description: Updated profile data
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.UpdateProfileRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.User'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update user profile
+      tags:
+      - users
+  /users/stats:
+    get:
+      description: Get user statistics and counts (admin access only)
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/services.UserStats'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get user statistics
+      tags:
+      - users
+schemes:
+- http
+- https
+securityDefinitions:
+  BearerAuth:
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

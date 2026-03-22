@@ -84,8 +84,8 @@ func main() {
 			"name":        "Food Trailer Inspection API",
 			"version":     "1.0.0",
 			"description": "Field inspection system for trailer monitoring and compliance",
-			"features":    []string{
-				"Inspector Authentication", 
+			"features": []string{
+				"Inspector Authentication",
 				"Inspection Session Management",
 				"Trailer Data Collection",
 				"Temperature Monitoring",
@@ -115,7 +115,7 @@ func main() {
 		})
 	})
 
-	// Inspection routes 
+	// Inspection routes
 	inspections := api.Group("/inspections")
 	inspections.Get("/", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
@@ -136,7 +136,7 @@ func main() {
 		})
 	})
 
-	// Trailer routes 
+	// Trailer routes
 	trailers := api.Group("/trailers")
 	trailers.Get("/", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
@@ -175,7 +175,7 @@ func main() {
 	log.Printf("🔧 CORS Origins: %s", corsOrigins)
 	log.Println("📄 System: Food Trailer Inspection Data Collection")
 	log.Println("✅ Ready to receive inspection data!")
-	
+
 	// Graceful shutdown
 	go func() {
 		if err := app.Listen(":" + port); err != nil {

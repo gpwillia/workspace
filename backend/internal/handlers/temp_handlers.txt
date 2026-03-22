@@ -1,0 +1,1593 @@
+package handlers
+
+import (
+	"strconv"
+
+	"az-food-trailer-temp/backend/internal/services"
+
+	"github.com/gofiber/fiber/v2"
+)
+
+// AlertHandler handles alert-related HTTP requests
+type AlertHandler struct {
+	alertService      *services.AlertService
+	inspectionService *services.InspectionService
+}
+
+// NewAlertHandler creates a new alert handler
+func NewAlertHandler(alertService *services.AlertService, inspectionService *services.InspectionService) *AlertHandler {
+	return &AlertHandler{
+		alertService:      alertService,
+		inspectionService: inspectionService,
+	}
+}
+
+// GetActiveAlerts retrieves all active (unresolved) alerts
+// @Summary Get active alerts
+// @Description Get all unresolved alerts across all inspections for the logged-in inspector
+// @Tags alerts
+// @Produce json
+// @Param limit query int false "Limit number of results" default(20)
+// @Param offset query int false "Offset for pagination" default(0)
+// @Success 200 {object} AlertsResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /alerts [get]
+func (h *AlertHandler) GetActiveAlerts(c *fiber.Ctx) error {
+	// Parse query parameters
+	limit := c.QueryInt("limit", 20)
+	offset := c.QueryInt("offset", 0)
+
+	// Validate limits
+	if limit > 100 {
+		limit = 100
+	}
+	if limit < 1 {
+		limit = 20
+	}
+	if offset < 0 {
+		offset = 0
+	}
+
+	alerts, err := h.alertService.GetActiveAlerts(limit, offset)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to get active alerts",
+			"message": err.Error(),
+		})
+	}
+
+	// Filter alerts to only show those from the security guard's own inspections
+	InspectorID := c.Locals("userID").(int)
+	filteredAlerts := []interface{}{}
+
+	for _, alert := range alerts {
+		// Get inspection to verify ownership
+		inspection, err := h.inspectionService.GetInspection(alert.InspectionID, false)
+		if err == nil && inspection.InspectorID == InspectorID {
+			filteredAlerts = append(filteredAlerts, alert)
+		}
+	}
+
+	return c.JSON(fiber.Map{
+		"data":   filteredAlerts,
+		"limit":  limit,
+		"offset": offset,
+		"count":  len(filteredAlerts),
+	})
+}
+
+// GetAlert retrieves a specific alert by ID
+// @Summary Get an alert
+// @Description Get alert details by ID
+// @Tags alerts
+// @Produce json
+// @Param id path int true "Alert ID"
+// @Success 200 {object} models.Alert
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /alerts/{id} [get]
+func (h *AlertHandler) GetAlert(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse alert ID
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid alert ID",
+			"message": "Alert ID must be a number",
+		})
+	}
+
+	alert, err := h.alertService.GetAlert(id)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Alert not found",
+			"message": err.Error(),
+		})
+	}
+
+	// Verify inspector owns the inspection that contains this alert
+	inspection, err := h.inspectionService.GetInspection(alert.InspectionID, false)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Associated inspection not found",
+			"message": err.Error(),
+		})
+	}
+
+	if inspection.InspectorID != InspectorID {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "Forbidden",
+			"message": "You can only access alerts from your own inspections",
+		})
+	}
+
+	return c.JSON(alert)
+}
+
+// ResolveAlert marks an alert as resolved
+// @Summary Resolve an alert
+// @Description Mark an alert as resolved
+// @Tags alerts
+// @Produce json
+// @Param id path int true "Alert ID"
+// @Success 200 {object} SuccessResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /alerts/{id}/resolve [put]
+func (h *AlertHandler) ResolveAlert(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse alert ID
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid alert ID",
+			"message": "Alert ID must be a number",
+		})
+	}
+
+	// Get alert to verify ownership
+	alert, err := h.alertService.GetAlert(id)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Alert not found",
+			"message": err.Error(),
+		})
+	}
+
+	// Verify inspector owns the inspection that contains this alert
+	inspection, err := h.inspectionService.GetInspection(alert.InspectionID, false)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Associated inspection not found",
+			"message": err.Error(),
+		})
+	}
+
+	if inspection.InspectorID != InspectorID {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "Forbidden",
+			"message": "You can only resolve alerts from your own inspections",
+		})
+	}
+
+	err = h.alertService.ResolveAlert(id)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to resolve alert",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"message": "Alert resolved successfully",
+		"status":  "resolved",
+	})
+}
+
+// AcknowledgeAlert marks an alert as acknowledged
+// @Summary Acknowledge an alert
+// @Description Mark an alert as acknowledged by the inspector
+// @Tags alerts
+// @Produce json
+// @Param id path int true "Alert ID"
+// @Success 200 {object} SuccessResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /alerts/{id}/acknowledge [put]
+func (h *AlertHandler) AcknowledgeAlert(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse alert ID
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid alert ID",
+			"message": "Alert ID must be a number",
+		})
+	}
+
+	// Get alert to verify ownership
+	alert, err := h.alertService.GetAlert(id)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Alert not found",
+			"message": err.Error(),
+		})
+	}
+
+	// Verify inspector owns the inspection that contains this alert
+	inspection, err := h.inspectionService.GetInspection(alert.InspectionID, false)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Associated inspection not found",
+			"message": err.Error(),
+		})
+	}
+
+	if inspection.InspectorID != InspectorID {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "Forbidden",
+			"message": "You can only acknowledge alerts from your own inspections",
+		})
+	}
+
+	err = h.alertService.AcknowledgeAlert(id)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to acknowledge alert",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"message": "Alert acknowledged successfully",
+		"status":  "acknowledged",
+	})
+}
+
+// GetAlertSummary gets alert summary statistics for an inspection
+// @Summary Get alert summary
+// @Description Get summary statistics for alerts in a specific inspection
+// @Tags alerts
+// @Produce json
+// @Param inspection_id query int true "Inspection ID"
+// @Success 200 {object} services.AlertSummary
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /alerts/summary [get]
+func (h *AlertHandler) GetAlertSummary(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse inspection ID from query parameter
+	inspectionID := c.QueryInt("inspection_id", 0)
+	if inspectionID == 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Missing inspection_id",
+			"message": "inspection_id query parameter is required",
+		})
+	}
+
+	// Verify inspector owns this inspection
+	inspection, err := h.inspectionService.GetInspection(inspectionID, false)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Inspection not found",
+			"message": err.Error(),
+		})
+	}
+
+	if inspection.InspectorID != InspectorID {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "Forbidden",
+			"message": "You can only access alert summaries from your own inspections",
+		})
+	}
+
+	summary, err := h.alertService.GetAlertSummary(inspectionID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to get alert summary",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(summary)
+}
+
+// AlertsResponse represents the response for alerts list
+type AlertsResponse struct {
+	Data   interface{} `json:"data"`
+	Limit  int         `json:"limit"`
+	Offset int         `json:"offset"`
+	Count  int         `json:"count"`
+}
+
+package handlers
+
+import (
+	"az-food-trailer-temp/backend/internal/services"
+
+	"github.com/gofiber/fiber/v2"
+)
+
+// AuthHandler handles authentication HTTP requests
+type AuthHandler struct {
+	authService *services.AuthService
+}
+
+// NewAuthHandler creates a new auth handler
+func NewAuthHandler(authService *services.AuthService) *AuthHandler {
+	return &AuthHandler{
+		authService: authService,
+	}
+}
+
+// Login handles user login
+// @Summary User login
+// @Description Authenticate user and return JWT token
+// @Tags auth
+// @Accept json
+// @Produce json
+// @Param login body services.LoginRequest true "Login credentials"
+// @Success 200 {object} services.LoginResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /auth/login [post]
+func (h *AuthHandler) Login(c *fiber.Ctx) error {
+	var req services.LoginRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid request body",
+			"message": err.Error(),
+		})
+	}
+
+	response, err := h.authService.Login(&req)
+	if err != nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"error":   "Authentication failed",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(response)
+}
+
+// Register handles user registration
+// @Summary User registration
+// @Description Register a new user account
+// @Tags auth
+// @Accept json
+// @Produce json
+// @Param register body services.RegisterRequest true "Registration data"
+// @Success 201 {object} models.User
+// @Failure 400 {object} ErrorResponse
+// @Failure 409 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /auth/register [post]
+func (h *AuthHandler) Register(c *fiber.Ctx) error {
+	var req services.RegisterRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid request body",
+			"message": err.Error(),
+		})
+	}
+
+	user, err := h.authService.Register(&req)
+	if err != nil {
+		// Check for specific errors
+		if err.Error() == "username already exists" || err.Error() == "email already exists" {
+			return c.Status(fiber.StatusConflict).JSON(fiber.Map{
+				"error":   "Registration failed",
+				"message": err.Error(),
+			})
+		}
+
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Registration failed",
+			"message": err.Error(),
+		})
+	}
+
+	return c.Status(fiber.StatusCreated).JSON(user)
+}
+
+// Logout handles user logout
+// @Summary User logout
+// @Description Logout user (client should discard token)
+// @Tags auth
+// @Produce json
+// @Success 200 {object} SuccessResponse
+// @Failure 401 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /auth/logout [post]
+func (h *AuthHandler) Logout(c *fiber.Ctx) error {
+	// In a JWT-based system, logout is typically handled client-side
+	// by discarding the token. We could implement token blacklisting here
+	// if needed for additional security.
+
+	return c.JSON(fiber.Map{
+		"message": "Logout successful",
+		"note":    "Please discard your token on the client side",
+	})
+}
+
+package handlers
+
+import (
+	"strconv"
+
+	"az-food-trailer-temp/backend/internal/services"
+
+	"github.com/gofiber/fiber/v2"
+)
+
+// InspectionHandler handles inspection-related HTTP requests
+type InspectionHandler struct {
+	inspectionService *services.InspectionService
+	trailerService    *services.TrailerService
+	alertService      *services.AlertService
+}
+
+// NewInspectionHandler creates a new inspection handler
+func NewInspectionHandler(inspectionService *services.InspectionService, trailerService *services.TrailerService, alertService *services.AlertService) *InspectionHandler {
+	return &InspectionHandler{
+		inspectionService: inspectionService,
+		trailerService:    trailerService,
+		alertService:      alertService,
+	}
+}
+
+// CreateInspection creates a new inspection
+// @Summary Create a new inspection
+// @Description Create a new inspection session for a logged-in inspector
+// @Tags inspections
+// @Accept json
+// @Produce json
+// @Param inspection body services.CreateInspectionRequest true "Inspection data"
+// @Success 201 {object} models.Inspection
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /inspections [post]
+func (h *InspectionHandler) CreateInspection(c *fiber.Ctx) error {
+	// Get inspector ID from JWT token (middleware should set this)
+	inspectorID := c.Locals("userID").(int)
+
+	var req services.CreateInspectionRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid request body",
+			"message": err.Error(),
+		})
+	}
+
+	inspection, err := h.inspectionService.CreateInspection(&req, inspectorID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to create inspection",
+			"message": err.Error(),
+		})
+	}
+
+	return c.Status(fiber.StatusCreated).JSON(inspection)
+}
+
+// GetInspection retrieves an inspection by ID
+// @Summary Get an inspection
+// @Description Get inspection details with optional trailer and alert data
+// @Tags inspections
+// @Produce json
+// @Param id path int true "Inspection ID"
+// @Param include_trailers query bool false "Include trailer data"
+// @Success 200 {object} models.Inspection
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /inspections/{id} [get]
+func (h *InspectionHandler) GetInspection(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse inspection ID
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid inspection ID",
+			"message": "Inspection ID must be a number",
+		})
+	}
+
+	// Parse query parameters
+	includeTrailers := c.QueryBool("include_trailers", false)
+
+	inspection, err := h.inspectionService.GetInspection(id, includeTrailers)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Inspection not found",
+			"message": err.Error(),
+		})
+	}
+
+	// Verify security guard owns this inspection
+	if inspection.InspectorID != InspectorID {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "Forbidden",
+			"message": "You can only access your own inspections",
+		})
+	}
+
+	return c.JSON(inspection)
+}
+
+// GetInspections retrieves inspections for the logged-in inspector
+// @Summary Get inspections
+// @Description Get list of inspections for the logged-in inspector
+// @Tags inspections
+// @Produce json
+// @Param limit query int false "Limit number of results" default(20)
+// @Param offset query int false "Offset for pagination" default(0)
+// @Success 200 {array} models.Inspection
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /inspections [get]
+func (h *InspectionHandler) GetInspections(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse query parameters
+	limit := c.QueryInt("limit", 20)
+	offset := c.QueryInt("offset", 0)
+
+	// Validate limits
+	if limit > 100 {
+		limit = 100
+	}
+	if limit < 1 {
+		limit = 20
+	}
+	if offset < 0 {
+		offset = 0
+	}
+
+	inspections, err := h.inspectionService.GetInspectionsBySecurityGuard(InspectorID, limit, offset)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to get inspections",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"data":   inspections,
+		"limit":  limit,
+		"offset": offset,
+		"count":  len(inspections),
+	})
+}
+
+// UpdateInspection updates an inspection
+// @Summary Update an inspection
+// @Description Update inspection details (only works for draft inspections)
+// @Tags inspections
+// @Accept json
+// @Produce json
+// @Param id path int true "Inspection ID"
+// @Param inspection body services.CreateInspectionRequest true "Updated inspection data"
+// @Success 200 {object} models.Inspection
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /inspections/{id} [put]
+func (h *InspectionHandler) UpdateInspection(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse inspection ID
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid inspection ID",
+			"message": "Inspection ID must be a number",
+		})
+	}
+
+	var req services.CreateInspectionRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid request body",
+			"message": err.Error(),
+		})
+	}
+
+	inspection, err := h.inspectionService.UpdateInspection(id, &req, InspectorID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to update inspection",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(inspection)
+}
+
+// SubmitInspection submits an inspection for review
+// @Summary Submit an inspection
+// @Description Submit a draft inspection for review
+// @Tags inspections
+// @Produce json
+// @Param id path int true "Inspection ID"
+// @Success 200 {object} SuccessResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /inspections/{id}/submit [put]
+func (h *InspectionHandler) SubmitInspection(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse inspection ID
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid inspection ID",
+			"message": "Inspection ID must be a number",
+		})
+	}
+
+	err = h.inspectionService.SubmitInspection(id, InspectorID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to submit inspection",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"message": "Inspection submitted successfully",
+		"status":  "submitted",
+	})
+}
+
+// DeleteInspection deletes a draft inspection
+// @Summary Delete an inspection
+// @Description Delete a draft inspection (only works for draft inspections)
+// @Tags inspections
+// @Produce json
+// @Param id path int true "Inspection ID"
+// @Success 200 {object} SuccessResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /inspections/{id} [delete]
+func (h *InspectionHandler) DeleteInspection(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse inspection ID
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid inspection ID",
+			"message": "Inspection ID must be a number",
+		})
+	}
+
+	err = h.inspectionService.DeleteInspection(id, InspectorID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to delete inspection",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"message": "Inspection deleted successfully",
+	})
+}
+
+// GetInspectionSummary gets inspection summary with statistics
+// @Summary Get inspection summary
+// @Description Get inspection summary with trailer and alert statistics
+// @Tags inspections
+// @Produce json
+// @Param id path int true "Inspection ID"
+// @Success 200 {object} services.InspectionSummary
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /inspections/{id}/summary [get]
+func (h *InspectionHandler) GetInspectionSummary(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse inspection ID
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid inspection ID",
+			"message": "Inspection ID must be a number",
+		})
+	}
+
+	summary, err := h.inspectionService.GetInspectionSummary(id, InspectorID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to get inspection summary",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(summary)
+}
+
+// GetInspectionTrailers gets all trailers for an inspection
+// @Summary Get inspection trailers
+// @Description Get all trailers for a specific inspection
+// @Tags inspections
+// @Produce json
+// @Param id path int true "Inspection ID"
+// @Success 200 {array} models.Trailer
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /inspections/{id}/trailers [get]
+func (h *InspectionHandler) GetInspectionTrailers(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse inspection ID
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid inspection ID",
+			"message": "Inspection ID must be a number",
+		})
+	}
+
+	// Verify security guard owns this inspection
+	inspection, err := h.inspectionService.GetInspection(id, false)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Inspection not found",
+			"message": err.Error(),
+		})
+	}
+
+	if inspection.InspectorID != InspectorID {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "Forbidden",
+			"message": "You can only access trailers from your own inspections",
+		})
+	}
+
+	trailers, err := h.trailerService.GetTrailersByInspection(id)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to get trailers",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"data":         trailers,
+		"inspectionId": id,
+		"count":        len(trailers),
+	})
+}
+
+// GetInspectionAlerts gets all alerts for an inspection
+// @Summary Get inspection alerts
+// @Description Get all alerts for a specific inspection
+// @Tags inspections
+// @Produce json
+// @Param id path int true "Inspection ID"
+// @Param unresolved_only query bool false "Only show unresolved alerts"
+// @Success 200 {array} models.Alert
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /inspections/{id}/alerts [get]
+func (h *InspectionHandler) GetInspectionAlerts(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse inspection ID
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid inspection ID",
+			"message": "Inspection ID must be a number",
+		})
+	}
+
+	// Parse query parameters
+	onlyUnresolved := c.QueryBool("unresolved_only", false)
+
+	// Verify security guard owns this inspection
+	inspection, err := h.inspectionService.GetInspection(id, false)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Inspection not found",
+			"message": err.Error(),
+		})
+	}
+
+	if inspection.InspectorID != InspectorID {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "Forbidden",
+			"message": "You can only access alerts from your own inspections",
+		})
+	}
+
+	alerts, err := h.alertService.GetAlertsByInspection(id, onlyUnresolved)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to get alerts",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"data":           alerts,
+		"inspectionId":   id,
+		"count":          len(alerts),
+		"unresolvedOnly": onlyUnresolved,
+	})
+}
+
+// ErrorResponse represents an error response
+type ErrorResponse struct {
+	Error   string `json:"error"`
+	Message string `json:"message"`
+}
+
+// SuccessResponse represents a success response
+type SuccessResponse struct {
+	Message string `json:"message"`
+}
+
+package handlers
+
+import (
+	"strconv"
+
+	"az-food-trailer-temp/backend/internal/services"
+
+	"github.com/gofiber/fiber/v2"
+)
+
+// TrailerHandler handles trailer-related HTTP requests
+type TrailerHandler struct {
+	trailerService    *services.TrailerService
+	inspectionService *services.InspectionService
+	alertService      *services.AlertService
+}
+
+// NewTrailerHandler creates a new trailer handler
+func NewTrailerHandler(trailerService *services.TrailerService, inspectionService *services.InspectionService, alertService *services.AlertService) *TrailerHandler {
+	return &TrailerHandler{
+		trailerService:    trailerService,
+		inspectionService: inspectionService,
+		alertService:      alertService,
+	}
+}
+
+// CreateTrailer creates a new trailer in an inspection
+// @Summary Create a new trailer
+// @Description Create a new trailer record in an inspection with temperature readings
+// @Tags trailers
+// @Accept json
+// @Produce json
+// @Param inspection_id path int true "Inspection ID"
+// @Param trailer body services.CreateTrailerRequest true "Trailer data"
+// @Success 201 {object} models.Trailer
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /inspections/{inspection_id}/trailers [post]
+func (h *TrailerHandler) CreateTrailer(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse inspection ID
+	inspectionID, err := strconv.Atoi(c.Params("inspection_id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid inspection ID",
+			"message": "Inspection ID must be a number",
+		})
+	}
+
+	// Verify security guard owns this inspection
+	inspection, err := h.inspectionService.GetInspection(inspectionID, false)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Inspection not found",
+			"message": err.Error(),
+		})
+	}
+
+	if inspection.InspectorID != InspectorID {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "Forbidden",
+			"message": "You can only add trailers to your own inspections",
+		})
+	}
+
+	// Check if inspection is still in draft mode
+	if inspection.Status != "draft" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid inspection status",
+			"message": "Cannot add trailers to submitted inspections",
+		})
+	}
+
+	var req services.CreateTrailerRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid request body",
+			"message": err.Error(),
+		})
+	}
+
+	trailer, err := h.trailerService.CreateTrailer(inspectionID, &req)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to create trailer",
+			"message": err.Error(),
+		})
+	}
+
+	return c.Status(fiber.StatusCreated).JSON(trailer)
+}
+
+// GetTrailer retrieves a trailer by ID
+// @Summary Get a trailer
+// @Description Get trailer details with optional temperature readings
+// @Tags trailers
+// @Produce json
+// @Param id path int true "Trailer ID"
+// @Param include_temperatures query bool false "Include temperature readings"
+// @Success 200 {object} models.Trailer
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /trailers/{id} [get]
+func (h *TrailerHandler) GetTrailer(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse trailer ID
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid trailer ID",
+			"message": "Trailer ID must be a number",
+		})
+	}
+
+	// Parse query parameters
+	includeTemperatures := c.QueryBool("include_temperatures", true)
+
+	trailer, err := h.trailerService.GetTrailer(id, includeTemperatures)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Trailer not found",
+			"message": err.Error(),
+		})
+	}
+
+	// Verify security guard owns the inspection that contains this trailer
+	inspection, err := h.inspectionService.GetInspection(trailer.InspectionID, false)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Associated inspection not found",
+			"message": err.Error(),
+		})
+	}
+
+	if inspection.InspectorID != InspectorID {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "Forbidden",
+			"message": "You can only access trailers from your own inspections",
+		})
+	}
+
+	return c.JSON(trailer)
+}
+
+// UpdateTrailer updates an existing trailer
+// @Summary Update a trailer
+// @Description Update trailer details and temperature readings
+// @Tags trailers
+// @Accept json
+// @Produce json
+// @Param id path int true "Trailer ID"
+// @Param trailer body services.CreateTrailerRequest true "Updated trailer data"
+// @Success 200 {object} models.Trailer
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /trailers/{id} [put]
+func (h *TrailerHandler) UpdateTrailer(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse trailer ID
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid trailer ID",
+			"message": "Trailer ID must be a number",
+		})
+	}
+
+	// Get existing trailer to verify ownership
+	existingTrailer, err := h.trailerService.GetTrailer(id, false)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Trailer not found",
+			"message": err.Error(),
+		})
+	}
+
+	// Verify security guard owns the inspection that contains this trailer
+	inspection, err := h.inspectionService.GetInspection(existingTrailer.InspectionID, false)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Associated inspection not found",
+			"message": err.Error(),
+		})
+	}
+
+	if inspection.InspectorID != InspectorID {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "Forbidden",
+			"message": "You can only update trailers from your own inspections",
+		})
+	}
+
+	// Check if inspection is still in draft mode
+	if inspection.Status != "draft" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid inspection status",
+			"message": "Cannot update trailers in submitted inspections",
+		})
+	}
+
+	var req services.CreateTrailerRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid request body",
+			"message": err.Error(),
+		})
+	}
+
+	trailer, err := h.trailerService.UpdateTrailer(id, &req)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to update trailer",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(trailer)
+}
+
+// DeleteTrailer deletes a trailer
+// @Summary Delete a trailer
+// @Description Delete a trailer and all its related data (temperature readings, alerts)
+// @Tags trailers
+// @Produce json
+// @Param id path int true "Trailer ID"
+// @Success 200 {object} SuccessResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /trailers/{id} [delete]
+func (h *TrailerHandler) DeleteTrailer(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse trailer ID
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid trailer ID",
+			"message": "Trailer ID must be a number",
+		})
+	}
+
+	// Get existing trailer to verify ownership
+	existingTrailer, err := h.trailerService.GetTrailer(id, false)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Trailer not found",
+			"message": err.Error(),
+		})
+	}
+
+	// Verify security guard owns the inspection that contains this trailer
+	inspection, err := h.inspectionService.GetInspection(existingTrailer.InspectionID, false)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Associated inspection not found",
+			"message": err.Error(),
+		})
+	}
+
+	if inspection.InspectorID != InspectorID {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "Forbidden",
+			"message": "You can only delete trailers from your own inspections",
+		})
+	}
+
+	// Check if inspection is still in draft mode
+	if inspection.Status != "draft" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid inspection status",
+			"message": "Cannot delete trailers from submitted inspections",
+		})
+	}
+
+	err = h.trailerService.DeleteTrailer(id)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to delete trailer",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"message": "Trailer deleted successfully",
+	})
+}
+
+// GetTrailerStats gets statistics for a trailer
+// @Summary Get trailer statistics
+// @Description Get statistics and summary information for a trailer
+// @Tags trailers
+// @Produce json
+// @Param id path int true "Trailer ID"
+// @Success 200 {object} services.TrailerStats
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /trailers/{id}/stats [get]
+func (h *TrailerHandler) GetTrailerStats(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse trailer ID
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid trailer ID",
+			"message": "Trailer ID must be a number",
+		})
+	}
+
+	// Get existing trailer to verify ownership
+	existingTrailer, err := h.trailerService.GetTrailer(id, false)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Trailer not found",
+			"message": err.Error(),
+		})
+	}
+
+	// Verify security guard owns the inspection that contains this trailer
+	inspection, err := h.inspectionService.GetInspection(existingTrailer.InspectionID, false)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Associated inspection not found",
+			"message": err.Error(),
+		})
+	}
+
+	if inspection.InspectorID != InspectorID {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "Forbidden",
+			"message": "You can only access stats for trailers from your own inspections",
+		})
+	}
+
+	stats, err := h.trailerService.GetTrailerStats(id)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to get trailer stats",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(stats)
+}
+
+// GetTrailerAlerts gets all alerts for a trailer
+// @Summary Get trailer alerts
+// @Description Get all alerts generated for a specific trailer
+// @Tags trailers
+// @Produce json
+// @Param id path int true "Trailer ID"
+// @Success 200 {array} models.Alert
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /trailers/{id}/alerts [get]
+func (h *TrailerHandler) GetTrailerAlerts(c *fiber.Ctx) error {
+	// Get security guard ID from JWT token
+	InspectorID := c.Locals("userID").(int)
+
+	// Parse trailer ID
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid trailer ID",
+			"message": "Trailer ID must be a number",
+		})
+	}
+
+	// Get existing trailer to verify ownership
+	existingTrailer, err := h.trailerService.GetTrailer(id, false)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Trailer not found",
+			"message": err.Error(),
+		})
+	}
+
+	// Verify security guard owns the inspection that contains this trailer
+	inspection, err := h.inspectionService.GetInspection(existingTrailer.InspectionID, false)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "Associated inspection not found",
+			"message": err.Error(),
+		})
+	}
+
+	if inspection.InspectorID != InspectorID {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "Forbidden",
+			"message": "You can only access alerts for trailers from your own inspections",
+		})
+	}
+
+	alerts, err := h.alertService.GetAlertsByTrailer(id)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to get trailer alerts",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"data":      alerts,
+		"trailerId": id,
+		"count":     len(alerts),
+	})
+}
+
+package handlers
+
+import (
+	"strconv"
+
+	"az-food-trailer-temp/backend/internal/services"
+
+	"github.com/gofiber/fiber/v2"
+)
+
+// UserHandler handles user-related HTTP requests
+type UserHandler struct {
+	userService *services.UserService
+}
+
+// NewUserHandler creates a new user handler
+func NewUserHandler(userService *services.UserService) *UserHandler {
+	return &UserHandler{
+		userService: userService,
+	}
+}
+
+// GetProfile retrieves the current user's profile
+// @Summary Get user profile
+// @Description Get the profile information for the currently logged-in user
+// @Tags users
+// @Produce json
+// @Success 200 {object} models.User
+// @Failure 401 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /users/profile [get]
+func (h *UserHandler) GetProfile(c *fiber.Ctx) error {
+	// Get user ID from JWT token
+	userID := c.Locals("userID").(int)
+
+	user, err := h.userService.GetUser(userID)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "User not found",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(user)
+}
+
+// GetUser retrieves a user by ID (admin only)
+// @Summary Get user by ID
+// @Description Get user information by ID (admin access only)
+// @Tags users
+// @Produce json
+// @Param id path int true "User ID"
+// @Success 200 {object} models.User
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /users/{id} [get]
+func (h *UserHandler) GetUser(c *fiber.Ctx) error {
+	// Check if user is admin
+	userRole := c.Locals("userRole").(string)
+	if userRole != "admin" {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "Forbidden",
+			"message": "Admin access required",
+		})
+	}
+
+	// Parse user ID
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid user ID",
+			"message": "User ID must be a number",
+		})
+	}
+
+	user, err := h.userService.GetUser(id)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "User not found",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(user)
+}
+
+// ListUsers retrieves all users (admin only)
+// @Summary List users
+// @Description Get list of all users (admin access only)
+// @Tags users
+// @Produce json
+// @Param limit query int false "Limit number of results" default(20)
+// @Param offset query int false "Offset for pagination" default(0)
+// @Success 200 {object} UsersResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /users [get]
+func (h *UserHandler) ListUsers(c *fiber.Ctx) error {
+	// Check if user is admin
+	userRole := c.Locals("userRole").(string)
+	if userRole != "admin" {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "Forbidden",
+			"message": "Admin access required",
+		})
+	}
+
+	// Parse query parameters
+	limit := c.QueryInt("limit", 20)
+	offset := c.QueryInt("offset", 0)
+
+	// Validate limits
+	if limit > 100 {
+		limit = 100
+	}
+	if limit < 1 {
+		limit = 20
+	}
+	if offset < 0 {
+		offset = 0
+	}
+
+	users, err := h.userService.ListUsers(limit, offset)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to get users",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"data":   users,
+		"limit":  limit,
+		"offset": offset,
+		"count":  len(users),
+	})
+}
+
+// UpdateProfile updates the current user's profile
+// @Summary Update user profile
+// @Description Update the profile information for the currently logged-in user
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param user body UpdateProfileRequest true "Updated profile data"
+// @Success 200 {object} models.User
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /users/profile [put]
+func (h *UserHandler) UpdateProfile(c *fiber.Ctx) error {
+	// Get user ID from JWT token
+	userID := c.Locals("userID").(int)
+
+	// Get current user
+	user, err := h.userService.GetUser(userID)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error":   "User not found",
+			"message": err.Error(),
+		})
+	}
+
+	var req UpdateProfileRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "Invalid request body",
+			"message": err.Error(),
+		})
+	}
+
+	// Update allowed fields
+	if req.FirstName != "" {
+		user.FirstName = req.FirstName
+	}
+	if req.LastName != "" {
+		user.LastName = req.LastName
+	}
+	if req.Email != "" {
+		user.Email = req.Email
+	}
+	if req.Phone != nil {
+		user.Phone = req.Phone
+	}
+
+	err = h.userService.UpdateUser(user)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to update profile",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(user)
+}
+
+// GetUserStats gets user statistics (admin only)
+// @Summary Get user statistics
+// @Description Get user statistics and counts (admin access only)
+// @Tags users
+// @Produce json
+// @Success 200 {object} services.UserStats
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Security BearerAuth
+// @Router /users/stats [get]
+func (h *UserHandler) GetUserStats(c *fiber.Ctx) error {
+	// Check if user is admin
+	userRole := c.Locals("userRole").(string)
+	if userRole != "admin" {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "Forbidden",
+			"message": "Admin access required",
+		})
+	}
+
+	stats, err := h.userService.GetUserStats()
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "Failed to get user stats",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(stats)
+}
+
+// UpdateProfileRequest represents the request to update user profile
+type UpdateProfileRequest struct {
+	FirstName string  `json:"firstName,omitempty"`
+	LastName  string  `json:"lastName,omitempty"`
+	Email     string  `json:"email,omitempty"`
+	Phone     *string `json:"phone,omitempty"`
+}
+
+// UsersResponse represents the response for users list
+type UsersResponse struct {
+	Data   interface{} `json:"data"`
+	Limit  int         `json:"limit"`
+	Offset int         `json:"offset"`
+	Count  int         `json:"count"`
+}
+

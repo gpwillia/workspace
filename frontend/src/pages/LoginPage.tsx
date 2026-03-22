@@ -1,6 +1,46 @@
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 
 export function LoginPage() {
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState('')
+  const navigate = useNavigate()
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsLoading(true)
+    setError('')
+
+    try {
+      const response = await fetch('http://localhost:8080/api/v1/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ username, password }),
+      })
+
+      const data = await response.json()
+
+      if (response.ok) {
+        // Store token and user info
+        localStorage.setItem('token', data.token)
+        localStorage.setItem('user', JSON.stringify(data.user))
+        // Redirect to dashboard
+        navigate('/')
+      } else {
+        setError(data.message || 'Login failed')
+      }
+    } catch (err) {
+      setError('Network error. Please check if the server is running.')
+      console.error('Login error:', err)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
@@ -15,18 +55,34 @@ export function LoginPage() {
             </Link>
           </p>
         </div>
-        <form className="mt-8 space-y-6">
+        
+        {/* Test Credentials Help */}
+        <div className="bg-blue-50 border border-blue-200 rounded-md p-4">
+          <p className="text-sm text-blue-800 font-medium">Test Login Credentials:</p>
+          <p className="text-sm text-blue-600">Username: <code className="bg-blue-100 px-1 rounded">test</code></p>
+          <p className="text-sm text-blue-600">Password: <code className="bg-blue-100 px-1 rounded">ShamrocK!</code></p>
+        </div>
+
+        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+          {error && (
+            <div className="bg-red-50 border border-red-200 rounded-md p-4">
+              <p className="text-sm text-red-600">{error}</p>
+            </div>
+          )}
+          
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-              Email address
+            <label htmlFor="username" className="block text-sm font-medium text-gray-700">
+              Username
             </label>
             <input
-              id="email"
-              name="email"
-              type="email"
+              id="username"
+              name="username"
+              type="text"
               required
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
               className="input mt-1"
-              placeholder="Enter your email"
+              placeholder="Enter your username (e.g., test)"
             />
           </div>
           <div>
@@ -38,6 +94,8 @@ export function LoginPage() {
               name="password"
               type="password"
               required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               className="input mt-1"
               placeholder="Enter your password"
             />
@@ -61,8 +119,12 @@ export function LoginPage() {
             </div>
           </div>
           <div>
-            <button type="submit" className="btn-primary w-full">
-              Sign in
+            <button 
+              type="submit" 
+              disabled={isLoading}
+              className={`btn-primary w-full ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
+            >
+              {isLoading ? 'Signing in...' : 'Sign in'}
             </button>
           </div>
         </form>

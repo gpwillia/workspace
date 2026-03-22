@@ -211,25 +211,6 @@ resource "aws_cloudfront_distribution" "frontend" {
   })
 }
 
-# Add ALB as additional origin for API calls
-resource "aws_cloudfront_distribution" "frontend_with_api" {
-  comment = "Updated distribution with API origin"
-  
-  # Keep all existing configuration and add:
-  origin {
-    domain_name = aws_lb.main.dns_name
-    origin_id   = "ALB-${local.name_prefix}"
-    
-    custom_origin_config {
-      http_port              = 80
-      https_port             = 443
-      origin_protocol_policy = "https-only"
-      origin_ssl_protocols   = ["TLSv1.2"]
-    }
-  }
-
-  # ... rest of configuration same as above
-}
 
 # S3 bucket policy for CloudFront
 resource "aws_s3_bucket_policy" "frontend" {
